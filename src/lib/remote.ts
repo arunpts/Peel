@@ -180,6 +180,90 @@ function proxyAttempts(url: string): { name: string; url: string }[] {
   return attempts
 }
 
+function twitterStatusId(input: string): string | null {
+  try {
+    const url = new URL(input)
+    if (!/(^|\.)((twitter)|(x))\.com$/i.test(url.hostname)) return null
+    const match = /\/status(?:es)?\/(\d+)/i.exec(url.pathname)
+    return match?.[1] ?? null
+  } catch {
+    return null
+  }
+}
+
+function mediaUrlsFromJson(value: unknown): string[] {
+  const urls = new Set<string>()
+
+  const visit = (node: unknown) => {
+    if (typeof node === 'string') {
+      const candidates = node.match(/https?:\/\/[^\s"'\\]+/gi) ?? []
+      for (const candidate of candidates) {
+        const clean = candidate
+          .replace(/\\u0026/gi, '&')
+          .replace(/\\\//g, '/')
+          .replace(/&amp;/g, '&')
+        if (/\.(mp4|gif)(?:[?#]|$)/i.test(clean) || clean.includes('video.twimg.com') || clean.includes('pbs.twimg.com')) {
+          urls.add(clean)
+        }
+      }
+      return
+    }
+    if (Array.isArray(node)) {
+      node.forEach(visit)
+      return
+    }
+    if (node && typeof node === 'object') {
+      Object.values(node).forEach(visit)
+    }
+  }
+
+  visit(value)
+  return [...urls].sort((a, b) => {
+    const rank = (url: string) => /\.(mp4|m4v)(?:[?#]|$)/i.test(url) ? 0 : /\.(gif)(?:[?#]|$)/i.test(url) ? 1 : 2
+    return rank(a) - rank(b)
+  })
+}
+
+async function resolveTwitterMedia(
+  statusId: string,
+  allowRelay: boolean,
+  onStatus?: (message: string) => void,
+): Promise<string | null> {
+  const endpoints = [
+    `https://api.fxtwitter.com/status/${statusId}`,
+    `https://api.vxtwitter.com/Twitter/status/${statusId}`,
+  ]
+
+  onStatus?.('Reading the Twitter post…')
+
+  for (const endpoint of endpoints) {
+    try {
+      const response = await fetchWithTimeout(endpoint)
+      if (!response.ok) continue
+      const urls = mediaUrlsFromJson(await response.json())
+      if (urls[0]) return urls[0]
+    } catch {
+      // Try the next metadata provider.
+    }
+
+    if (allowRelay) {
+      for (const proxy of proxyAttempts(endpoint)) {
+        try {
+          onStatus?.(`Twitter blocked direct access. Trying a relay (${proxy.name})…`)
+          const response = await fetchWithTimeout(proxy.url, 60_000)
+          if (!response.ok) continue
+          const urls = mediaUrlsFromJson(await response.json())
+          if (urls[0]) return urls[0]
+        } catch {
+          // Try the next relay.
+        }
+      }
+    }
+  }
+
+  return null
+}
+
 export async function loadRemoteMedia(
   input: string,
   options: { allowRelay: boolean; onStatus?: (message: string) => void },
@@ -216,6 +300,43 @@ export async function loadRemoteMedia(
         )
       }
     } else {
+      directError = error
+    }
+  }
+
+  const statusId = twitterStatusId(url)
+  if (statusId) {
+    onStatus?.('Detected a Twitter status link, trying to resolve the media URL…')
+    try {
+      const resolved = await resolveTwitterMedia(statusId, allowRelay, onStatus)
+      if (resolved) {
+        try {
+          const response = await fetchWithTimeout(resolved)
+          const media = await mediaFromResponse(response, resolved)
+          return {
+            file: new File([media.blob], nameFromUrl(media.finalUrl, media.mime), { type: media.mime }),
+            usedRelay: false,
+          }
+        } catch {
+          if (allowRelay) {
+            for (const proxy of proxyAttempts(resolved)) {
+              try {
+                onStatus?.(`Loading the Twitter media through a relay (${proxy.name})…`)
+                const response = await fetchWithTimeout(proxy.url, 60_000)
+                const media = await mediaFromResponse(response, resolved)
+                return {
+                  file: new File([media.blob], nameFromUrl(media.finalUrl, media.mime), { type: media.mime }),
+                  usedRelay: true,
+                  relayName: proxy.name,
+                }
+              } catch {
+                // try the next relay
+              }
+            }
+          }
+        }
+      }
+    } catch (error) {
       directError = error
     }
   }

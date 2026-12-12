@@ -2,8 +2,7 @@
 
 Built by **Arun P**.
 
-Turn a GIF, a short video, a still image, or a pasted GIF link into stickers that
-are ready to send on **WhatsApp**, **Telegram**, and **iMessage**.
+Turn a GIF, a short video, a still image, or a pasted GIF/Twitter link into stickers ready to send on **WhatsApp**.
 
 Everything runs in your browser. There is no backend, no account, and no
 upload — the conversion engine is downloaded once and cached on your device.
@@ -12,14 +11,14 @@ upload — the conversion engine is downloaded once and cached on your device.
 
 - Reads GIF, PNG, JPG, WebP, APNG, MP4, MOV, WebM, and OGV files (up to 150 MB).
 - Accepts pasted GIF links, including pages that expose an `og:image` preview.
-- Converts to the exact format and limits each chat expects:
+- Converts to WhatsApp-ready formats:
 
-  | Chat      | Animated output            | Still output        | Limits                       |
-  | --------- | -------------------------- | ------------------- | ---------------------------- |
-  | WhatsApp  | Animated WebP              | WebP                | 512×512, ≤ 500 KB, ≤ 8 s     |
-  | Telegram  | WebM (VP9, alpha)          | WebP                | 512×512, ≤ 256 KB, ≤ 3 s     |
-  | iMessage  | GIF                        | PNG                 | 640 px (1024 px still), ≤ 8 MB, ≤ 8 s |
+  | Format | Output | Limits |
+  | ------ | ------ | ------ |
+  | Animated | Animated WebP | 512×512, ≤ 500 KB, ≤ 8 s |
+  | Still | WebP | 512×512, ≤ 100 KB |
 
+- Accepts Twitter/X status links and resolves the GIF or video media through public metadata services.
 - Lets you choose **fill** (crop to square) or **fit** (letterbox), a transparent
   or cream background, and a start offset for longer clips.
 - Trims long clips per platform and automatically retries at lower quality when a

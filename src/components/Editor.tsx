@@ -211,7 +211,7 @@ export function Editor({
                 className="mt-2.5"
               />
               <p className="mt-1 text-[10.5px] leading-relaxed text-ink-2/75">
-                Each chat gets its own length cap — Telegram 3s, WhatsApp and iMessage 8s.
+                Animated clips are trimmed automatically to WhatsApp’s 8-second limit.
               </p>
             </div>
           ) : (

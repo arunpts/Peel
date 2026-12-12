@@ -23,7 +23,7 @@ const STEPS = [
   {
     icon: Send,
     title: 'Send it',
-    copy: 'Download or share the exact files WhatsApp, Telegram and iMessage expect.',
+    copy: 'Download or share the exact animated WebP and WebP files WhatsApp accepts.',
   },
 ]
 
@@ -149,8 +149,8 @@ const FAQS = [
     a: 'Nowhere. They are read as bytes in this tab and handed to FFmpeg.wasm. Nothing is sent to a server, and nothing is written to local storage. Reloading or closing the page wipes everything.',
   },
   {
-    q: 'Why are Telegram stickers so small?',
-    a: 'Telegram video stickers must be 512 × 512, max 3 seconds and under 256 KB. Peel trims and compresses to hit those limits. WhatsApp allows 8 seconds and 500 KB; iMessage gets a higher-quality GIF.',
+    q: 'How are WhatsApp stickers sized?',
+    a: 'WhatsApp stickers are 512 × 512 pixels. Animated stickers can be up to 8 seconds and 500 KB; static stickers are exported as WebP. Peel trims and compresses animated clips automatically.',
   },
   {
     q: 'Can I add the sticker to WhatsApp from here?',

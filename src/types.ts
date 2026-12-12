@@ -1,4 +1,4 @@
-export type PlatformId = 'whatsapp' | 'telegram' | 'imessage'
+export type PlatformId = 'whatsapp'
 
 export type FitMode = 'fill' | 'fit'
 

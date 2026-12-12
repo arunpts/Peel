@@ -21,7 +21,7 @@ const DEFAULT_OPTIONS: ConversionOptions = {
   fit: 'fill',
   background: 'transparent',
   start: 0,
-  targets: { whatsapp: true, telegram: true, imessage: true },
+  targets: { whatsapp: true },
 }
 
 type Phase = 'idle' | 'working' | 'done'

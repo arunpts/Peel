@@ -218,24 +218,6 @@ function videoFilterArgs(
   return ['-filter_complex', graph, '-map', '[out]']
 }
 
-function gifFilter(size: number, fps: number, fit: 'fill' | 'fit', background: Background): string {
-  const chain = `fps=${fps},${geometry(size, fit, background)}`
-  if (background === 'transparent') {
-    return (
-      `[0:v]${chain},split[a][b];` +
-      `[a]palettegen=max_colors=256:stats_mode=diff:reserve_transparent=1[p];` +
-      `[b][p]paletteuse=dither=bayer:bayer_scale=3:alpha_threshold=128[out]`
-    )
-  }
-  return (
-    `color=c=${hexToFfmpeg(background)}:s=${size}x${size}:r=${fps}:d=60[bg];` +
-    `[0:v]${chain}[fg];` +
-    `[bg][fg]overlay=shortest=1:format=auto,format=rgba,split[a][b];` +
-    `[a]palettegen=max_colors=256:stats_mode=diff[p];` +
-    `[b][p]paletteuse=dither=bayer:bayer_scale=3[out]`
-  )
-}
-
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                     */
 /* -------------------------------------------------------------------------- */
@@ -428,10 +410,9 @@ export async function makeStickers(
       }
 
       if (!animated) {
-        const isImessage = platform.id === 'imessage'
-        const size = isImessage ? 1024 : platform.size
-        const qs = platform.id === 'whatsapp' ? [88, 72, 56, 42, 30] : [88, 72]
-        const attemptCount = isImessage ? 1 : qs.length
+        const size = platform.size
+        const qs = [88, 72, 56, 42, 30]
+        const attemptCount = qs.length
         outputSize = size
 
         const maxBytes = platform.maxBytesStill
@@ -446,31 +427,23 @@ export async function makeStickers(
             '-an',
             '-map_metadata',
             '-1',
+            '-c:v',
+            'libwebp',
+            '-lossless',
+            '0',
+            '-q:v',
+            String(qs[Math.min(attempt, qs.length - 1)]),
+            '-compression_level',
+            '5',
+            '-pix_fmt',
+            options.background === 'transparent' ? 'yuva420p' : 'yuv420p',
           ]
 
-          if (isImessage) {
-            args.push('-c:v', 'png')
-          } else {
-            args.push(
-              '-c:v',
-              'libwebp',
-              '-lossless',
-              '0',
-              '-q:v',
-              String(qs[Math.min(attempt, qs.length - 1)]),
-              '-compression_level',
-              '5',
-              '-pix_fmt',
-              options.background === 'transparent' ? 'yuva420p' : 'yuv420p',
-            )
-          }
-
-          const outName = isImessage ? 'out-imessage.png' : `out-${platform.id}.webp`
           return runEncode(
             ffmpeg as FFmpeg,
             args,
-            outName,
-            isImessage ? 'image/png' : 'image/webp',
+            'out-whatsapp.webp',
+            'image/webp',
             report,
             isCancelled,
           )
@@ -482,7 +455,7 @@ export async function makeStickers(
           encodeStill,
           (attempt, within) =>
             reportAttempt(attempt, attemptCount, within, () =>
-              `${platform.name} · still ${isImessage ? 'PNG' : 'WebP'} · pass ${attempt + 1}/${attemptCount}`,
+              `${platform.name} · still WebP · pass ${attempt + 1}/${attemptCount}`,
             ),
           isCancelled,
         )
@@ -490,148 +463,55 @@ export async function makeStickers(
         clipUsed = available > 0 ? Math.min(platform.maxDuration, available) : platform.maxDuration
         const trimmed = available > 0 && available > platform.maxDuration + 0.05
 
-        const defs: AnimatedAttempt[] =
-          platform.id === 'whatsapp'
-            ? [
-                { fps: 12, q: 82, size: 512 },
-                { fps: 12, q: 64, size: 512 },
-                { fps: 10, q: 50, size: 512 },
-                { fps: 8, q: 36, size: 512 },
-                { fps: 8, q: 26, size: 512 },
-              ]
-            : platform.id === 'telegram'
-              ? [
-                  // ffmpeg.wasm's VP9 encoder traps on inter-frame prediction,
-                  // so every frame is a keyframe (`-g 1`). Trade fps/CRF for size.
-                  { fps: 12, crf: 34, size: 512 },
-                  { fps: 10, crf: 42, size: 512 },
-                  { fps: 8, crf: 48, size: 512 },
-                  { fps: 8, crf: 56, size: 512 },
-                  { fps: 6, crf: 60, size: 512 },
-                ]
-              : [
-                  { fps: 15, size: 640 },
-                  { fps: 12, size: 560 },
-                  { fps: 10, size: 480 },
-                ]
+        const defs: AnimatedAttempt[] = [
+          { fps: 12, q: 82, size: 512 },
+          { fps: 12, q: 64, size: 512 },
+          { fps: 10, q: 50, size: 512 },
+          { fps: 8, q: 36, size: 512 },
+          { fps: 8, q: 26, size: 512 },
+        ]
 
         const attemptCount = defs.length
-        let forcedOpaque = false
         const maxBytes = platform.maxBytesAnimated
 
         const encodeAnimated = async (attempt: number, report: (within: number) => void) => {
           const def = defs[Math.min(attempt, defs.length - 1)]
           const fps = def.fps
-          const size = platform.id === 'imessage' ? def.size : platform.size
+          const size = platform.size
           outputSize = size
-          const background: Background = forcedOpaque ? '#f7eadf' : options.background
 
-          let args: string[]
-          let outName: string
-          let mime: string
+          const args: string[] = [
+            ...(start > 0.01 ? ['-ss', start.toFixed(3)] : []),
+            '-i',
+            inputName,
+            '-t',
+            clipUsed.toFixed(3),
+            ...videoFilterArgs(size, fps, options.fit, options.background),
+            '-c:v',
+            'libwebp',
+            '-lossless',
+            '0',
+            '-q:v',
+            String(def.q ?? 82),
+            '-compression_level',
+            '5',
+            '-loop',
+            '0',
+            '-pix_fmt',
+            options.background === 'transparent' ? 'yuva420p' : 'yuv420p',
+            '-an',
+            '-map_metadata',
+            '-1',
+          ]
 
-          if (platform.id === 'whatsapp') {
-            args = [
-              ...(start > 0.01 ? ['-ss', start.toFixed(3)] : []),
-              '-i',
-              inputName,
-              '-t',
-              clipUsed.toFixed(3),
-              ...videoFilterArgs(size, fps, options.fit, background),
-              '-c:v',
-              'libwebp',
-              '-lossless',
-              '0',
-              '-q:v',
-              String(def.q ?? 82),
-              '-compression_level',
-              '5',
-              '-loop',
-              '0',
-              '-pix_fmt',
-              background === 'transparent' ? 'yuva420p' : 'yuv420p',
-              '-an',
-              '-map_metadata',
-              '-1',
-            ]
-            outName = 'out-whatsapp.webp'
-            mime = 'image/webp'
-          } else if (platform.id === 'telegram') {
-            args = [
-              ...(start > 0.01 ? ['-ss', start.toFixed(3)] : []),
-              '-i',
-              inputName,
-              '-t',
-              clipUsed.toFixed(3),
-              ...videoFilterArgs(size, fps, options.fit, background),
-              '-c:v',
-              'libvpx-vp9',
-              '-b:v',
-              '0',
-              '-crf',
-              String(def.crf ?? 34),
-              '-deadline',
-              'good',
-              '-cpu-used',
-              '5',
-              '-g',
-              '1',
-              '-auto-alt-ref',
-              '0',
-              '-lag-in-frames',
-              '0',
-              '-row-mt',
-              '0',
-              '-pix_fmt',
-              background === 'transparent' ? 'yuva420p' : 'yuv420p',
-              '-an',
-              '-map_metadata',
-              '-1',
-            ]
-            if (background === 'transparent') {
-              args.push('-metadata:s:v:0', 'alpha_mode=1')
-            }
-            outName = 'out-telegram.webm'
-            mime = 'video/webm'
-          } else {
-            args = [
-              ...(start > 0.01 ? ['-ss', start.toFixed(3)] : []),
-              '-i',
-              inputName,
-              '-t',
-              clipUsed.toFixed(3),
-              '-filter_complex',
-              gifFilter(size, fps, options.fit, background),
-              '-map',
-              '[out]',
-              '-loop',
-              '0',
-              '-an',
-              '-map_metadata',
-              '-1',
-            ]
-            outName = 'out-imessage.gif'
-            mime = 'image/gif'
-          }
-
-          try {
-            return await runEncode(
-              ffmpeg as FFmpeg,
-              args,
-              outName,
-              mime,
-              report,
-              isCancelled,
-            )
-          } catch (error) {
-            if (isCancelled()) throw new ConversionCancelled()
-            if (!forcedOpaque && platform.id === 'telegram' && background === 'transparent') {
-              // Some builds ship libvpx without alpha support. Retry flattened.
-              forcedOpaque = true
-              return encodeAnimated(attempt, report)
-            }
-            throw error
-          }
+          return runEncode(
+            ffmpeg as FFmpeg,
+            args,
+            'out-whatsapp.webp',
+            'image/webp',
+            report,
+            isCancelled,
+          )
         }
 
         blob = await fitToLimit(
@@ -639,23 +519,14 @@ export async function makeStickers(
           maxBytes,
           encodeAnimated,
           (attempt, within) =>
-            reportAttempt(attempt, attemptCount, within, (attemptIndex) => {
-              const kind =
-                platform.id === 'telegram'
-                  ? 'WebM'
-                  : platform.id === 'imessage'
-                    ? 'GIF'
-                    : 'WebP'
-              return `${platform.name} · ${kind} · pass ${attemptIndex + 1}/${attemptCount}`
-            }),
+            reportAttempt(attempt, attemptCount, within, (attemptIndex) =>
+              `${platform.name} · Animated WebP · pass ${attemptIndex + 1}/${attemptCount}`,
+            ),
           isCancelled,
         )
 
-        if (forcedOpaque) {
-          note = 'Transparency wasn’t available on this device, so a soft background was used.'
-        }
         if (trimmed) {
-          note = [note, `Trimmed to ${platform.maxDuration}s.`].filter(Boolean).join(' ')
+          note = `Trimmed to ${platform.maxDuration}s.`
         }
       }
 

@@ -61,7 +61,7 @@ export function Hero() {
         </h1>
 
         <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-ink-2">
-          Drop a GIF, a video, or paste a link. Peel shapes it for WhatsApp, Telegram and iMessage
+          Drop a GIF, a video, or paste a link. Peel shapes it for WhatsApp
           in a few seconds — right in your browser, with nothing uploaded or stored.
         </p>
 
@@ -119,7 +119,7 @@ export function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col gap-2 border-t border-sand-2/50 pt-5 text-[11.5px] leading-relaxed text-ink-2/80 sm:flex-row sm:items-center sm:justify-between">
-          <p>Built by Arun P with React, Tailwind and FFmpeg.wasm. Not affiliated with WhatsApp, Telegram or Apple.</p>
+          <p>Built by Arun P with React, Tailwind and FFmpeg.wasm. Not affiliated with WhatsApp.</p>
           <p className="inline-flex items-center gap-1.5">
             <Lock size={12} />
             Files stay in your browser
