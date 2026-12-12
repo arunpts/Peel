@@ -218,21 +218,12 @@ function videoFilterArgs(
   return ['-filter_complex', graph, '-map', '[out]']
 }
 
-function gifFilter(size: number, fps: number, fit: 'fill' | 'fit', background: Background): string {
-  const chain = `fps=${fps},${geometry(size, fit, background)}`
-  if (background === 'transparent') {
-    return (
-      `[0:v]${chain},split[a][b];` +
-      `[a]palettegen=max_colors=256:stats_mode=diff:reserve_transparent=1[p];` +
-      `[b][p]paletteuse=dither=bayer:bayer_scale=3:alpha_threshold=128[out]`
-    )
-  }
+function gifFilter(fps: number): string {
+  const chain = `fps=${fps}`
   return (
-    `color=c=${hexToFfmpeg(background)}:s=${size}x${size}:r=${fps}:d=60[bg];` +
-    `[0:v]${chain}[fg];` +
-    `[bg][fg]overlay=shortest=1:format=auto,format=rgba,split[a][b];` +
-    `[a]palettegen=max_colors=256:stats_mode=diff[p];` +
-    `[b][p]paletteuse=dither=bayer:bayer_scale=3[out]`
+    `[0:v]${chain},split[a][b];` +
+    `[a]palettegen=max_colors=256:stats_mode=diff:reserve_transparent=1[p];` +
+    `[b][p]paletteuse=dither=bayer:bayer_scale=3:alpha_threshold=128[out]`
   )
 }
 
@@ -412,6 +403,7 @@ export async function makeStickers(
       let note: string | undefined
       let clipUsed = 0
       let outputSize = platform.size
+      let outputHeight = platform.size
 
       const reportAttempt = (
         attempt: number,
@@ -432,6 +424,7 @@ export async function makeStickers(
         const qs = [88, 72, 56, 42, 30]
         const attemptCount = qs.length
         outputSize = size
+        outputHeight = size
 
         const maxBytes = platform.maxBytesStill
 
@@ -491,12 +484,12 @@ export async function makeStickers(
 
         const attemptCount = defs.length
         const maxBytes = platform.maxBytesAnimated
+        outputSize = source.width > 0 ? source.width : platform.size
+        outputHeight = source.height > 0 ? source.height : platform.size
 
         const encodeAnimated = async (attempt: number, report: (within: number) => void) => {
           const def = defs[Math.min(attempt, defs.length - 1)]
           const fps = def.fps
-          const size = platform.size
-          outputSize = size
 
           const args: string[] = [
             ...(start > 0.01 ? ['-ss', start.toFixed(3)] : []),
@@ -505,7 +498,7 @@ export async function makeStickers(
             '-t',
             clipUsed.toFixed(3),
             '-filter_complex',
-            gifFilter(size, fps, options.fit, options.background),
+            gifFilter(fps),
             '-map',
             '[out]',
             '-loop',
@@ -555,7 +548,7 @@ export async function makeStickers(
         bytes: blob.size,
         animated,
         width: outputSize,
-        height: outputSize,
+        height: outputHeight,
         duration: animated ? clipUsed || platform.maxDuration : 0,
         withinLimit,
         note:

@@ -74,7 +74,7 @@ function ResultCard({ result }: { result: StickerResult }) {
         </span>
       </div>
 
-      <div className="checker relative m-4 mb-3 aspect-square overflow-hidden rounded-2xl border border-sand-2/60">
+      <div className="relative m-4 mb-3 overflow-hidden rounded-2xl border border-sand-2/60">
         {result.mime === 'video/webm' ? (
           <video
             key={result.url}
@@ -91,7 +91,7 @@ function ResultCard({ result }: { result: StickerResult }) {
             key={result.url}
             src={result.url}
             alt="Converted sticker preview"
-            className="absolute inset-0 h-full w-full object-contain"
+            className="block h-auto w-full"
           />
         )}
         <span className="absolute bottom-2 left-2 rounded-full bg-ink/70 px-2 py-1 text-[10px] font-medium text-white/90 backdrop-blur-sm">
