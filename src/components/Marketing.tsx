@@ -154,7 +154,7 @@ const FAQS = [
   },
   {
     q: 'Can I add the sticker to WhatsApp from here?',
-    a: 'Not directly — WhatsApp doesn’t let websites write into your sticker packs. Download the WebP, import it once through a free sticker app, and it will appear in WhatsApp’s sticker drawer.',
+    a: 'Not directly — WhatsApp doesn’t let websites write into your sticker packs. Download the WebP, use “Open WhatsApp” to jump into the app, then import it once through a free sticker app. It will then appear in WhatsApp’s sticker drawer.',
   },
   {
     q: 'Which phones and browsers work?',
