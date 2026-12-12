@@ -4,7 +4,6 @@ import {
   CircleCheck,
   Download,
   Lock,
-  MessageCircle,
   RotateCcw,
   Share2,
   TriangleAlert,
@@ -179,21 +178,9 @@ function ResultCard({ result, canShare }: { result: StickerResult; canShare: boo
         {shareNote ? <p className="mt-1.5 text-[10.5px] text-clay">{shareNote}</p> : null}
 
         {platform.id === 'whatsapp' ? (
-          <div className="mt-3 border-t border-sand-2/50 pt-3">
-            <a
-              href="https://wa.me/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`${btnSecondary} w-full px-3 py-2.5 text-[12.5px]`}
-            >
-              <MessageCircle size={14} />
-              Open WhatsApp
-            </a>
-            <p className="mt-2 text-[10.5px] leading-relaxed text-ink-2/70">
-              Download the WebP, then open WhatsApp to send it. Sticker packs still need a one-time
-              import through a free sticker app.
-            </p>
-          </div>
+          <p className="mt-3 border-t border-sand-2/50 pt-3 text-[10.5px] leading-relaxed text-ink-2/70">
+            Download or share this sticker directly from the buttons above.
+          </p>
         ) : (
           <details className="group mt-3 border-t border-sand-2/50 pt-2">
             <summary className="flex items-center justify-between gap-2 rounded-lg py-1 text-[11.5px] font-semibold text-clay">

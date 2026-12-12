@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import {
   ArrowRight,
   Check,
@@ -45,6 +46,8 @@ export function Editor({
   isWorking,
   progress,
 }: EditorProps) {
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+
   const selected = PLATFORMS.filter((platform) => options.targets[platform.id])
   const count = selected.length
   const maxStart = source.duration ? Math.max(0, Math.min(source.duration - 0.2, 60)) : 0
@@ -53,6 +56,31 @@ export function Editor({
   const backgroundLabel =
     BACKGROUNDS.find((background) => background.value === options.background)?.label ?? 'Transparent'
   const fitHint = FIT_OPTIONS.find((option) => option.value === options.fit)?.hint ?? ''
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (source.kind === 'video' && video) {
+      video.currentTime = start
+    }
+  }, [source.kind, start])
+
+  useEffect(() => {
+    if (!videoRef.current) return
+
+    const handleSeeked = () => {
+      const video = videoRef.current
+      if (video && video.readyState >= 2) {
+        video.play().catch(() => {})
+      }
+    }
+
+    const video = videoRef.current
+    video.addEventListener('seeked', handleSeeked)
+
+    return () => {
+      video.removeEventListener('seeked', handleSeeked)
+    }
+  }, [videoRef])
 
   return (
     <Card>
@@ -71,24 +99,33 @@ export function Editor({
 
       <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-7">
         <div>
-          <div className="checker relative aspect-square overflow-hidden rounded-3xl border border-sand-2/70 shadow-soft">
+          <div
+            className={`relative aspect-square overflow-hidden rounded-3xl border border-sand-2/70 shadow-soft ${options.background === 'transparent' ? 'checker' : ''}`}
+            style={options.background !== 'transparent' ? { backgroundColor: options.background } : undefined}
+          >
             {source.kind === 'video' ? (
               <video
+                ref={videoRef}
                 key={source.objectUrl}
                 src={source.objectUrl}
                 autoPlay
                 loop
                 muted
                 playsInline
+                controls
                 aria-label="Preview of your video"
-                className="absolute inset-0 h-full w-full object-contain"
+                className={`absolute inset-0 h-full w-full ${options.fit === 'fill' ? 'object-cover' : 'object-contain'}`}
+                onLoadedMetadata={(event) => {
+                  if (start > 0) event.currentTarget.currentTime = Math.min(start, event.currentTarget.duration - 0.05)
+                  event.currentTarget.play().catch(() => {})
+                }}
               />
             ) : (
               <img
-                key={source.objectUrl}
+                key={`${source.objectUrl}-${start}-${options.fit}-${options.background}`}
                 src={source.objectUrl}
                 alt="Preview of your sticker source"
-                className="absolute inset-0 h-full w-full object-contain"
+                className={`absolute inset-0 h-full w-full ${options.fit === 'fill' ? 'object-cover' : 'object-contain'}`}
               />
             )}
 
@@ -206,7 +243,14 @@ export function Editor({
                 step={0.1}
                 value={start}
                 aria-label="Start time"
-                onChange={(event) => onPatch({ start: Number(event.target.value) })}
+                onChange={(event) => {
+                  const nextStart = Number(event.target.value)
+                  onPatch({ start: nextStart })
+                  if (videoRef.current) {
+                    videoRef.current.currentTime = nextStart
+                    videoRef.current.play().catch(() => {})
+                  }
+                }}
                 style={rangeStyle((start / maxStart) * 100)}
                 className="mt-2.5"
               />

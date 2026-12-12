@@ -183,7 +183,8 @@ function proxyAttempts(url: string): { name: string; url: string }[] {
 function twitterStatusId(input: string): string | null {
   try {
     const url = new URL(input)
-    if (!/(^|\.)((twitter)|(x))\.com$/i.test(url.hostname)) return null
+    const host = url.hostname.toLowerCase()
+    if (!/^((www|mobile)\.)?(twitter|x)\.com$/i.test(host)) return null
     const match = /\/status(?:es)?\/(\d+)/i.exec(url.pathname)
     return match?.[1] ?? null
   } catch {
@@ -202,6 +203,7 @@ function mediaUrlsFromJson(value: unknown): string[] {
           .replace(/\\u0026/gi, '&')
           .replace(/\\\//g, '/')
           .replace(/&amp;/g, '&')
+          .replace(/[),\]}`]+$/g, '')
         if (/\.(mp4|gif)(?:[?#]|$)/i.test(clean) || clean.includes('video.twimg.com') || clean.includes('pbs.twimg.com')) {
           urls.add(clean)
         }
@@ -231,7 +233,7 @@ async function resolveTwitterMedia(
 ): Promise<string | null> {
   const endpoints = [
     `https://api.fxtwitter.com/status/${statusId}`,
-    `https://api.vxtwitter.com/Twitter/status/${statusId}`,
+    `https://api.vxtwitter.com/status/${statusId}`,
   ]
 
   onStatus?.('Reading the Twitter post…')
@@ -274,39 +276,9 @@ export async function loadRemoteMedia(
   onStatus?.('Trying the link directly…')
 
   let directError: unknown = null
-  try {
-    const response = await fetchWithTimeout(url)
-    const media = await mediaFromResponse(response, url)
-    return {
-      file: new File([media.blob], nameFromUrl(media.finalUrl, media.mime), { type: media.mime }),
-      usedRelay: false,
-    }
-  } catch (error) {
-    if (error instanceof RemoteMediaError && error.message === 'HTML_PAGE') {
-      // The page exposed an og:image — try that direct link next.
-      const candidate = error.hint as string
-      onStatus?.('Found a GIF on that page, loading it…')
-      try {
-        const response = await fetchWithTimeout(candidate)
-        const media = await mediaFromResponse(response, candidate)
-        return {
-          file: new File([media.blob], nameFromUrl(media.finalUrl, media.mime), { type: media.mime }),
-          usedRelay: false,
-        }
-      } catch {
-        directError = new RemoteMediaError(
-          'That page uses a GIF we couldn’t open directly.',
-          'Open the GIF, right-click it and choose “Copy image address”, then paste that.',
-        )
-      }
-    } else {
-      directError = error
-    }
-  }
-
   const statusId = twitterStatusId(url)
   if (statusId) {
-    onStatus?.('Detected a Twitter status link, trying to resolve the media URL…')
+    onStatus?.('Detected a Twitter status link, resolving its actual media…')
     try {
       const resolved = await resolveTwitterMedia(statusId, allowRelay, onStatus)
       if (resolved) {
@@ -337,6 +309,38 @@ export async function loadRemoteMedia(
         }
       }
     } catch (error) {
+      directError = error
+    }
+  }
+
+  onStatus?.('Trying the link directly…')
+
+  try {
+    const response = await fetchWithTimeout(url)
+    const media = await mediaFromResponse(response, url)
+    return {
+      file: new File([media.blob], nameFromUrl(media.finalUrl, media.mime), { type: media.mime }),
+      usedRelay: false,
+    }
+  } catch (error) {
+    if (error instanceof RemoteMediaError && error.message === 'HTML_PAGE') {
+      // The page exposed an og:image — try that direct link next.
+      const candidate = error.hint as string
+      onStatus?.('Found a GIF on that page, loading it…')
+      try {
+        const response = await fetchWithTimeout(candidate)
+        const media = await mediaFromResponse(response, candidate)
+        return {
+          file: new File([media.blob], nameFromUrl(media.finalUrl, media.mime), { type: media.mime }),
+          usedRelay: false,
+        }
+      } catch {
+        directError = new RemoteMediaError(
+          'That page uses a GIF we couldn’t open directly.',
+          'Open the GIF, right-click it and choose “Copy image address”, then paste that.',
+        )
+      }
+    } else {
       directError = error
     }
   }

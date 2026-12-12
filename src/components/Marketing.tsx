@@ -153,8 +153,8 @@ const FAQS = [
     a: 'WhatsApp stickers are 512 × 512 pixels. Animated stickers can be up to 8 seconds and 500 KB; static stickers are exported as WebP. Peel trims and compresses animated clips automatically.',
   },
   {
-    q: 'Can I add the sticker to WhatsApp from here?',
-    a: 'Not directly — WhatsApp doesn’t let websites write into your sticker packs. Download the WebP, use “Open WhatsApp” to jump into the app, then import it once through a free sticker app. It will then appear in WhatsApp’s sticker drawer.',
+    q: 'How do I use the sticker in WhatsApp?',
+    a: 'Download or share the WebP sticker using the result buttons. The sticker stays ready for use wherever you save or send it.',
   },
   {
     q: 'Which phones and browsers work?',

@@ -18,19 +18,9 @@ export const PLATFORMS: PlatformSpec[] = [
     fileExtensionStill: 'webp',
     mimeAnimated: 'image/webp',
     mimeStill: 'image/webp',
-    stepsAnimated: [
-      'Download the .webp file.',
-      'Open a free sticker app like Sticker Maker (Android / iOS) and choose “Import”.',
-      'Pick the file, name the pack, then tap “Add to WhatsApp”.',
-      'In WhatsApp, open the emoji panel → stickers → your new pack.',
-    ],
-    stepsStill: [
-      'Download the .webp file.',
-      'Open a free sticker app like Sticker Maker (Android / iOS) and choose “Import”.',
-      'Pick the file, name the pack, then tap “Add to WhatsApp”.',
-      'In WhatsApp, open the emoji panel → stickers → your new pack.',
-    ],
-    tip: 'WhatsApp doesn’t let a website write to your sticker packs, so this one-time import through a free sticker app is needed.',
+    stepsAnimated: ['Download or share the animated WebP sticker.'],
+    stepsStill: ['Download or share the WebP sticker.'],
+    tip: 'Use the downloaded or shared sticker directly in WhatsApp.',
   },
 ]
 
