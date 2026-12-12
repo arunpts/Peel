@@ -1,0 +1,13 @@
+name = "peel-media-relay"
+main = "cors-relay.js"
+compatibility_date = "2026-01-01"
+
+# Restrict to your site once it is live, for example:
+# ALLOWED_ORIGIN = "https://peel.pages.dev"
+[vars]
+ALLOWED_ORIGIN = "*"
+
+# Optional custom domain:
+# [[routes]]
+# pattern = "relay.example.com"
+# custom_domain = true
