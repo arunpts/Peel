@@ -93,17 +93,17 @@ export default function App() {
   }, [])
 
   const acceptFile = useCallback(
-    async (file: File): Promise<boolean> => {
+    async (file: File): Promise<SourceMedia | null> => {
       setLoadError(null)
       setMakeError(null)
       setFetchNotice(null)
       try {
         const media = await readSourceFile(file)
         applyMedia(media)
-        return true
+        return media
       } catch (error) {
         setLoadError(fileError(error))
-        return false
+        return null
       }
     },
     [applyMedia],
@@ -115,24 +115,66 @@ export default function App() {
       setLoadError(null)
       setFetchNotice(null)
       setFetchStatus('Trying the link…')
+
+      const runId = runIdRef.current + 1
+      runIdRef.current = runId
+      cancelledRef.current = false
+
       try {
         const remote = await loadRemoteMedia(url, {
           allowRelay,
           onStatus: (message) => setFetchStatus(message),
         })
-        const loaded = await acceptFile(remote.file)
-        if (loaded && remote.usedRelay) {
+        const media = await acceptFile(remote.file)
+        if (!media) return
+
+        if (remote.usedRelay) {
           setFetchNotice('Fetched through a relay. The file was streamed and not stored.')
         }
+
+        setFetchStatus(null)
+        setMakeError(null)
+        setResults([])
+        setPhase('working')
+        setProgress({ fraction: 0.01, label: 'Converting your sticker…' })
+
+        const selected = PLATFORMS.filter((platform) => options.targets[platform.id])
+        const output = await makeStickers(
+          media,
+          { ...options, platforms: selected },
+          (update) => {
+            if (runIdRef.current === runId) setProgress(update)
+          },
+          () => cancelledRef.current,
+        )
+
+        if (runIdRef.current !== runId) return
+        setResults(output)
+        setPhase('done')
+        window.setTimeout(() => {
+          document.getElementById('results')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }, 120)
       } catch (error) {
-        setFetchNotice(null)
-        setLoadError(fileError(error))
+        if (runIdRef.current !== runId) return
+        setFetchStatus(null)
+        if (error instanceof RemoteMediaError) {
+          setFetchNotice(null)
+          setLoadError(fileError(error))
+          setPhase('idle')
+        } else {
+          if (import.meta.env.DEV) console.error('[peel] conversion failed', error)
+          if (!cancelledRef.current && !(error instanceof ConversionCancelled)) {
+            setMakeError(friendlyError(error))
+          }
+          setPhase('idle')
+        }
       } finally {
         setFetchStatus(null)
         setIsFetching(false)
+        if (runIdRef.current === runId) setProgress(null)
       }
     },
-    [acceptFile, allowRelay],
+    [acceptFile, allowRelay, options],
   )
 
   const handlePatch = useCallback((patch: Partial<ConversionOptions>) => {
@@ -254,7 +296,7 @@ export default function App() {
               locked={isWorking}
             />
 
-            {source ? (
+            {source && phase === 'idle' ? (
               <Editor
                 source={source}
                 options={options}
@@ -273,6 +315,30 @@ export default function App() {
                 hint={makeError.hint}
                 onDismiss={() => setMakeError(null)}
               />
+            ) : null}
+
+            {isWorking && progress ? (
+              <div className="rounded-3xl border border-clay/20 bg-cream/70 p-4 shadow-soft" aria-live="polite">
+                <div className="flex items-center justify-between gap-3 text-[12.5px]">
+                  <span className="font-medium text-ink">{progress.label}</span>
+                  <span className="font-semibold tabular-nums text-clay">
+                    {Math.round(progress.fraction * 100)}%
+                  </span>
+                </div>
+                <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-sand-2/80">
+                  <div
+                    className="h-full rounded-full bg-clay transition-[width] duration-300"
+                    style={{ width: `${Math.max(3, Math.round(progress.fraction * 100))}%` }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  className="mt-3 rounded-full border border-sand-2 px-3 py-1.5 text-[11px] font-semibold text-ink-2 hover:bg-sand/60"
+                >
+                  Cancel
+                </button>
+              </div>
             ) : null}
           </div>
 
