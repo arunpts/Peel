@@ -15,7 +15,7 @@ upload — the conversion engine is downloaded once and cached on your device.
 
   | Format | Output | Limits |
   | ------ | ------ | ------ |
-  | Animated | Animated WebP | 512×512, ≤ 500 KB, ≤ 8 s |
+  | Animated | GIF | 512×512, ≤ 500 KB, ≤ 8 s |
   | Still | WebP | 512×512, ≤ 100 KB |
 
 - Accepts Twitter/X status links and resolves the GIF or video media through public metadata services.

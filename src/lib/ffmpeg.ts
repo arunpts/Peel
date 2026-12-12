@@ -218,6 +218,24 @@ function videoFilterArgs(
   return ['-filter_complex', graph, '-map', '[out]']
 }
 
+function gifFilter(size: number, fps: number, fit: 'fill' | 'fit', background: Background): string {
+  const chain = `fps=${fps},${geometry(size, fit, background)}`
+  if (background === 'transparent') {
+    return (
+      `[0:v]${chain},split[a][b];` +
+      `[a]palettegen=max_colors=256:stats_mode=diff:reserve_transparent=1[p];` +
+      `[b][p]paletteuse=dither=bayer:bayer_scale=3:alpha_threshold=128[out]`
+    )
+  }
+  return (
+    `color=c=${hexToFfmpeg(background)}:s=${size}x${size}:r=${fps}:d=60[bg];` +
+    `[0:v]${chain}[fg];` +
+    `[bg][fg]overlay=shortest=1:format=auto,format=rgba,split[a][b];` +
+    `[a]palettegen=max_colors=256:stats_mode=diff[p];` +
+    `[b][p]paletteuse=dither=bayer:bayer_scale=3[out]`
+  )
+}
+
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                     */
 /* -------------------------------------------------------------------------- */
@@ -486,19 +504,12 @@ export async function makeStickers(
             inputName,
             '-t',
             clipUsed.toFixed(3),
-            ...videoFilterArgs(size, fps, options.fit, options.background),
-            '-c:v',
-            'libwebp',
-            '-lossless',
-            '0',
-            '-q:v',
-            String(def.q ?? 82),
-            '-compression_level',
-            '5',
+            '-filter_complex',
+            gifFilter(size, fps, options.fit, options.background),
+            '-map',
+            '[out]',
             '-loop',
             '0',
-            '-pix_fmt',
-            options.background === 'transparent' ? 'yuva420p' : 'yuv420p',
             '-an',
             '-map_metadata',
             '-1',
@@ -507,8 +518,8 @@ export async function makeStickers(
           return runEncode(
             ffmpeg as FFmpeg,
             args,
-            'out-whatsapp.webp',
-            'image/webp',
+            'out-whatsapp.gif',
+            'image/gif',
             report,
             isCancelled,
           )
@@ -520,7 +531,7 @@ export async function makeStickers(
           encodeAnimated,
           (attempt, within) =>
             reportAttempt(attempt, attemptCount, within, (attemptIndex) =>
-              `${platform.name} · Animated WebP · pass ${attemptIndex + 1}/${attemptCount}`,
+              `${platform.name} · Animated GIF · pass ${attemptIndex + 1}/${attemptCount}`,
             ),
           isCancelled,
         )

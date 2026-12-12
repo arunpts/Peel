@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ClipboardPaste,
-  Film,
-  Image as ImageIcon,
   Info,
   Link2,
   LoaderCircle,
   Lock,
   RefreshCw,
-  Upload,
   X,
 } from 'lucide-react'
 import type { SourceMedia } from '../types'
@@ -50,9 +46,7 @@ export function AddMedia({
   onAllowRelay,
   locked,
 }: AddMediaProps) {
-  const [dragging, setDragging] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [linkOpen, setLinkOpen] = useState(false)
   const [linkValue, setLinkValue] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const linkInputRef = useRef<HTMLInputElement>(null)
@@ -87,30 +81,13 @@ export function AddMedia({
 
       const text = event.clipboardData?.getData('text/plain')?.trim() ?? ''
       if (/^https?:\/\/\S+$/i.test(text)) {
-        setLinkOpen(true)
         setLinkValue(text)
-        window.setTimeout(() => linkInputRef.current?.focus(), 50)
       }
     }
 
     window.addEventListener('paste', handlePaste)
     return () => window.removeEventListener('paste', handlePaste)
   }, [handleFile, locked])
-
-  useEffect(() => {
-    if (source) {
-      setLinkOpen(false)
-      setLinkValue('')
-    }
-  }, [source])
-
-  function handleDrop(event: React.DragEvent) {
-    event.preventDefault()
-    setDragging(false)
-    if (locked) return
-    const file = event.dataTransfer.files?.[0]
-    void handleFile(file)
-  }
 
   async function handleSubmitLink(event: React.FormEvent) {
     event.preventDefault()
@@ -231,117 +208,78 @@ export function AddMedia({
         </span>
       </div>
 
-      <div
-        className={`mt-5 rounded-3xl border-2 border-dashed transition-colors duration-200 ${
-          dragging ? 'border-clay bg-sand/50' : 'border-sand-2 bg-cream/40 hover:border-clay/50 hover:bg-cream/70'
-        }`}
-        onDragOver={(event) => {
-          event.preventDefault()
-          setDragging(true)
-        }}
-        onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false)
-        }}
-        onDrop={handleDrop}
-      >
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={working}
-          className="flex w-full flex-col items-center justify-center gap-3 px-6 py-9 text-center sm:py-12"
-        >
-          <span className="flex h-14 w-14 items-center justify-center rounded-full border border-sand-2 bg-paper text-clay shadow-soft">
-            {working ? <LoaderCircle size={24} className="animate-spin" /> : <Upload size={24} />}
-          </span>
-          <span className="font-display text-xl font-semibold text-ink sm:text-[22px]">
-            {working ? 'Reading your file…' : 'Drop a GIF or video here'}
-          </span>
-          <span className="max-w-sm text-[13px] leading-relaxed text-ink-2">
-            or click to browse. GIF, MP4, MOV, WebM, PNG, JPG or WebP — up to 150 MB.
-          </span>
-          <span className="mt-1 flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-ink-2/70">
-            <span className="inline-flex items-center gap-1 rounded-full bg-sand/70 px-2 py-1">
-              <ImageIcon size={11} /> GIF / image
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-sand/70 px-2 py-1">
-              <Film size={11} /> Video clip
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-sand/70 px-2 py-1">
-              <ClipboardPaste size={11} /> Paste anything
-            </span>
-          </span>
-        </button>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2">
-        <button
-          type="button"
-          onClick={() => {
-            if (locked) return
-            setLinkOpen((open) => !open)
-            window.setTimeout(() => linkInputRef.current?.focus(), 60)
-          }}
-          disabled={locked}
-          className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 font-medium transition-colors hover:bg-sand/60 hover:text-ink disabled:opacity-40"
-        >
+      <div className="mt-3 flex items-center justify-between gap-2 text-xs text-ink-2">
+        <span className="inline-flex items-center gap-1.5 font-medium">
           <Link2 size={13} />
-          Paste a GIF link instead
-        </button>
+          Paste a GIF or video link
+        </span>
         <span className="text-ink-2/60">or press Ctrl / ⌘ + V</span>
       </div>
 
-      {linkOpen ? (
-        <div className="mt-3 animate-rise rounded-2xl border border-sand-2/70 bg-cream/50 p-3.5">
-          <form onSubmit={handleSubmitLink} className="flex flex-col gap-2 sm:flex-row">
-            <div className="relative flex-1">
-              <Link2
-                size={16}
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-2/50"
-              />
-              <input
-                ref={linkInputRef}
-                type="url"
-                inputMode="url"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                value={linkValue}
-                onChange={(event) => setLinkValue(event.target.value)}
-                placeholder="https://media.giphy.com/…/giphy.gif"
-                aria-label="GIF or video link"
-                className="w-full rounded-xl border border-sand-2 bg-paper py-3 pl-10 pr-3 text-sm text-ink placeholder:text-ink-2/40 focus:border-clay/50 focus:outline-none"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={isFetching || locked || !linkValue.trim()}
-              className={`${btnSecondary} h-[46px] shrink-0`}
-            >
-              {isFetching ? <LoaderCircle size={16} className="animate-spin" /> : null}
-              {isFetching ? 'Fetching…' : 'Fetch'}
-            </button>
-          </form>
-
-          <p className="mt-2 text-[11.5px] leading-relaxed text-ink-2/80">
-            Direct image or video links work best. Page links are supported too when they expose a
-            GIF preview.
-          </p>
-
-          <label className="mt-2.5 flex cursor-pointer items-start gap-2 text-[11.5px] leading-snug text-ink-2">
-            <input
-              type="checkbox"
-              checked={allowRelay}
-              onChange={(event) => onAllowRelay(event.target.checked)}
-              disabled={locked}
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#bc5c36]"
+      <div className="mt-3 animate-rise rounded-2xl border border-sand-2/70 bg-cream/50 p-3.5">
+        <form onSubmit={handleSubmitLink} className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative flex-1">
+            <Link2
+              size={16}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-2/50"
             />
-            <span>
-              Use a relay when a site blocks direct downloads. The relay streams the file through
-              without storing it — turn this off to keep every request on your device.
-            </span>
-          </label>
-        </div>
-      ) : null}
+            <input
+              ref={linkInputRef}
+              type="url"
+              inputMode="url"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              value={linkValue}
+              onChange={(event) => setLinkValue(event.target.value)}
+              placeholder="https://media.giphy.com/…/giphy.gif"
+              aria-label="GIF or video link"
+              className="w-full rounded-xl border border-sand-2 bg-paper py-3 pl-10 pr-10 text-sm text-ink placeholder:text-ink-2/40 focus:border-clay/50 focus:outline-none"
+            />
+            {linkValue ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setLinkValue('')
+                  window.setTimeout(() => linkInputRef.current?.focus(), 0)
+                }}
+                disabled={locked || isFetching}
+                aria-label="Clear link"
+                className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-sand/70 hover:text-ink disabled:opacity-40"
+              >
+                <X size={15} />
+              </button>
+            ) : null}
+          </div>
+          <button
+            type="submit"
+            disabled={isFetching || locked || !linkValue.trim()}
+            className={`${btnSecondary} h-[46px] shrink-0`}
+          >
+            {isFetching ? <LoaderCircle size={16} className="animate-spin" /> : null}
+            {isFetching ? 'Fetching…' : 'Fetch'}
+          </button>
+        </form>
+
+        <p className="mt-2 text-[11.5px] leading-relaxed text-ink-2/80">
+          Direct image or video links work best. Page links are supported too when they expose a
+          GIF preview.
+        </p>
+
+        <label className="mt-2.5 flex cursor-pointer items-start gap-2 text-[11.5px] leading-snug text-ink-2">
+          <input
+            type="checkbox"
+            checked={allowRelay}
+            onChange={(event) => onAllowRelay(event.target.checked)}
+            disabled={locked}
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#bc5c36]"
+          />
+          <span>
+            Use a relay when a site blocks direct downloads. The relay streams the file through
+            without storing it — turn this off to keep every request on your device.
+          </span>
+        </label>
+      </div>
 
       {fetchStatus ? (
         <p className="mt-3 flex items-center gap-2 text-xs text-ink-2">

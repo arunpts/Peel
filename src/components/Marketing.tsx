@@ -23,7 +23,7 @@ const STEPS = [
   {
     icon: Send,
     title: 'Send it',
-    copy: 'Download or share the exact animated WebP and WebP files WhatsApp accepts.',
+    copy: 'Converted animated GIF and still WebP outputs appear in the separate results preview.',
   },
 ]
 
@@ -154,7 +154,7 @@ const FAQS = [
   },
   {
     q: 'How do I use the sticker in WhatsApp?',
-    a: 'Download or share the WebP sticker using the result buttons. The sticker stays ready for use wherever you save or send it.',
+    a: 'The converted moving sticker appears in the output preview automatically after conversion.',
   },
   {
     q: 'Which phones and browsers work?',
